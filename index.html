@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Apex Chauffeur</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans pb-10">
+
+  <!-- Top Header -->
+  <header class="bg-slate-900 border-b border-slate-800 px-4 py-4 sticky top-0 z-10">
+    <div class="max-w-md mx-auto flex items-center justify-between">
+      <div>
+        <h1 class="text-lg font-bold tracking-wide text-amber-400">APEX CHAUFFEUR</h1>
+        <p class="text-xs text-slate-400">Private Rides &amp; Airport Transfers</p>
+      </div>
+      <div class="flex bg-slate-800 rounded-lg p-1 text-xs font-medium">
+        <button id="tabRider" onclick="switchTab('rider')" class="px-3 py-1.5 rounded-md bg-amber-500 text-slate-950">Rider</button>
+        <button id="tabDriver" onclick="switchTab('driver')" class="px-3 py-1.5 rounded-md text-slate-300">Driver</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-md mx-auto px-4 pt-5">
+
+    <!-- RIDER VIEW -->
+    <section id="riderView" class="space-y-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4">
+        <h2 class="text-base font-semibold">Book Your Chauffeur</h2>
+
+        <form id="bookingForm" class="space-y-3">
+          <div class="grid grid-cols-2 gap-3">
+            <input type="text" id="passengerName" required placeholder="Your Name"
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-amber-400" />
+            <input type="tel" id="phone" required placeholder="Phone Number"
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-amber-400" />
+          </div>
+
+          <input type="text" id="pickup" required placeholder="Pickup Location / Airport"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-amber-400" />
+
+          <input type="text" id="dropoff" required placeholder="Drop-off Destination"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-amber-400" />
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Vehicle Class</label>
+              <select id="vehicleTier" onchange="updateFare()"
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-amber-400">
+                <option value="Executive Sedan" data-price="1200">Executive Sedan (₹1,200)</option>
+                <option value="Luxury SUV" data-price="2200">Luxury SUV (₹2,200)</option>
+                <option value="First Class" data-price="3500">First Class (₹3,500)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Pickup Time</label>
+              <input type="datetime-local" id="pickupTime" required
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-amber-400" />
+            </div>
+          </div>
+
+          <div class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 flex items-center justify-between">
+            <span class="text-xs text-slate-400">Estimated Base Fare</span>
+            <span id="fareDisplay" class="text-lg font-bold text-amber-400">₹1,200</span>
+          </div>
+
+          <button type="submit" id="submitBtn"
+            class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold py-3 rounded-xl text-sm transition">
+            Confirm Chauffeur Booking
+          </button>
+        </form>
+
+        <p id="statusMsg" class="text-xs text-center hidden"></p>
+      </div>
+
+      <!-- Recent Bookings for Rider -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-semibold text-slate-300">Recent Bookings</h3>
+          <button onclick="loadRides()" class="text-xs text-amber-400">Refresh</button>
+        </div>
+        <div id="riderRidesList" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- DRIVER / DISPATCH VIEW -->
+    <section id="driverView" class="space-y-3 hidden">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-semibold">Live Dispatch Queue</h2>
+        <button onclick="loadRides()" class="text-xs bg-slate-800 px-3 py-1.5 rounded-lg text-amber-400">Refresh</button>
+      </div>
+      <div id="driverRidesList" class="space-y-3"></div>
+    </section>
+
+  </main>
+
+  <script>
+    // Replace these two values with your Supabase Project URL and anon key
+    const SUPABASE_URL = 'https://hnswubtuaqcnoscuzscv.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhuc3d1YnR1YXFjbm9zY3V6c2N2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgxMjM5MTEsImV4cCI6MjExMzY5OTkxMX0.bi7ctyJI46mDsF52TKkpfQuPYrxdTBclQ_39H7Lp65k';
+
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    function switchTab(tab) {
+      const isRider = tab === 'rider';
+      document.getElementById('riderView').classList.toggle('hidden', !isRider);
+      document.getElementById('driverView').classList.toggle('hidden', isRider);
+      document.getElementById('tabRider').className = isRider
+        ? 'px-3 py-1.5 rounded-md bg-amber-500 text-slate-950'
+        : 'px-3 py-1.5 rounded-md text-slate-300';
+      document.getElementById('tabDriver').className = !isRider
+        ? 'px-3 py-1.5 rounded-md bg-amber-500 text-slate-950'
+        : 'px-3 py-1.5 rounded-md text-slate-300';
+      loadRides();
+    }
+
+    function updateFare() {
+      const select = document.getElementById('vehicleTier');
+      const price = select.options[select.selectedIndex].dataset.price;
+      document.getElementById('fareDisplay').textContent = `₹${Number(price).toLocaleString('en-IN')}`;
+    }
+
+    document.getElementById('bookingForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('submitBtn');
+      const msg = document.getElementById('statusMsg');
+      const select = document.getElementById('vehicleTier');
+      const fare = Number(select.options[select.selectedIndex].dataset.price);
+
+      btn.disabled = true;
+      btn.textContent = 'Booking...';
+
+      const { error } = await db.from('rides').insert([{
+        passenger_name: document.getElementById('passengerName').value.trim(),
+        phone: document.getElementById('phone').value.trim(),
+        pickup: document.getElementById('pickup').value.trim(),
+        dropoff: document.getElementById('dropoff').value.trim(),
+        vehicle_tier: select.value,
+        pickup_time: document.getElementById('pickupTime').value,
+        estimated_fare: fare,
+        status: 'pending'
+      }]);
+
+      msg.classList.remove('hidden');
+      if (error) {
+        msg.className = 'text-xs text-center text-red-400';
+        msg.textContent = 'Error: ' + error.message;
+      } else {
+        msg.className = 'text-xs text-center text-emerald-400';
+        msg.textContent = 'Ride booked! Check status below.';
+        document.getElementById('bookingForm').reset();
+        updateFare();
+        loadRides();
+      }
+
+      btn.disabled = false;
+      btn.textContent = 'Confirm Chauffeur Booking';
+    });
+
+    async function updateStatus(id, newStatus) {
+      const { error } = await db.from('rides').update({ status: newStatus }).eq('id', id);
+      if (error) {
+        alert('Update failed: ' + error.message);
+      } else {
+        loadRides();
+      }
+    }
+
+    function statusBadge(status) {
+      const styles = {
+        pending: 'bg-amber-500/20 text-amber-300',
+        accepted: 'bg-sky-500/20 text-sky-300',
+        completed: 'bg-emerald-500/20 text-emerald-300',
+        cancelled: 'bg-red-500/20 text-red-300'
+      };
+      return `<span class="text-[10px] uppercase font-semibold px-2 py-0.5 rounded-full ${styles[status] || styles.pending}">${status}</span>`;
+    }
+
+    async function loadRides() {
+      const { data, error } = await db
+        .from('rides')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(15);
+
+      const riderContainer = document.getElementById('riderRidesList');
+      const driverContainer = document.getElementById('driverRidesList');
+
+      if (error) {
+        riderContainer.innerHTML = `<p class="text-xs text-red-400">Could not load rides: ${error.message}</p>`;
+        driverContainer.innerHTML = riderContainer.innerHTML;
+        return;
+      }
+
+      if (!data || data.length === 0) {
+        const empty = `<p class="text-xs text-slate-500 bg-slate-900 border border-slate-800 rounded-xl p-4 text-center">No bookings yet.</p>`;
+        riderContainer.innerHTML = empty;
+        driverContainer.innerHTML = empty;
+        return;
+      }
+
+      riderContainer.innerHTML = data.map(r => `
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-semibold">${r.vehicle_tier}</span>
+            ${statusBadge(r.status)}
+          </div>
+          <p class="text-xs text-slate-300">From: ${r.pickup}</p>
+          <p class="text-xs text-slate-300">To: ${r.dropoff}</p>
+          <div class="flex justify-between text-[11px] text-slate-400 pt-1">
+            <span>${r.pickup_time ? r.pickup_time.replace('T', ' ') : ''}</span>
+            <span class="text-amber-400 font-semibold">₹${Number(r.estimated_fare).toLocaleString('en-IN')}</span>
+          </div>
+        </div>
+      `).join('');
+
+      driverContainer.innerHTML = data.map(r => `
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-sm font-semibold">${r.passenger_name} · ${r.phone}</p>
+              <p class="text-[11px] text-amber-400">${r.vehicle_tier} — ₹${Number(r.estimated_fare).toLocaleString('en-IN')}</p>
+            </div>
+            ${statusBadge(r.status)}
+          </div>
+          <div class="text-xs text-slate-300 space-y-0.5 bg-slate-950 p-2.5 rounded-lg">
+            <p><span class="text-slate-500">Pickup:</span> ${r.pickup}</p>
+            <p><span class="text-slate-500">Drop:</span> ${r.dropoff}</p>
+            <p><span class="text-slate-500">Time:</span> ${r.pickup_time ? r.pickup_time.replace('T', ' ') : ''}</p>
+          </div>
+          <div class="grid grid-cols-3 gap-2 pt-1">
+            <button onclick="updateStatus(${r.id}, 'accepted')" class="bg-sky-600 text-white text-xs font-medium py-2 rounded-lg">Accept</button>
+            <button onclick="updateStatus(${r.id}, 'completed')" class="bg-emerald-600 text-white text-xs font-medium py-2 rounded-lg">Complete</button>
+            <button onclick="updateStatus(${r.id}, 'cancelled')" class="bg-slate-800 text-red-400 text-xs font-medium py-2 rounded-lg">Cancel</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Load initial data
+    loadRides();
+  </script>
+</body>
+</html>
