@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Login — Apex Chauffeur</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-center px-4 py-8 font-sans">
+  <div class="max-w-md w-full mx-auto space-y-6">
+    <div class="text-center space-y-1">
+      <h1 class="text-2xl font-bold tracking-wider text-amber-400">APEX CHAUFFEUR</h1>
+      <p class="text-xs text-slate-400">Executive Rides, Airport Transfers &amp; Fleet Dispatch</p>
+    </div>
+
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4 shadow-xl">
+      <div class="flex bg-slate-950 rounded-xl p-1 text-xs font-medium border border-slate-800">
+        <button type="button" id="tabLogin" onclick="setMode(false)" class="flex-1 py-2 rounded-lg bg-amber-500 text-slate-950">Sign In</button>
+        <button type="button" id="tabSignup" onclick="setMode(true)" class="flex-1 py-2 rounded-lg text-slate-400">Create Account</button>
+      </div>
+
+      <form id="authForm" class="space-y-3">
+        <div id="signupFields" class="space-y-3 hidden">
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="roleRiderBtn" onclick="setRole('rider')" class="py-2 rounded-xl border border-amber-500 bg-amber-500/15 text-amber-300 text-xs font-medium">I'm a Rider</button>
+            <button type="button" id="roleDriverBtn" onclick="setRole('driver')" class="py-2 rounded-xl border border-slate-700 text-slate-400 text-xs font-medium">I'm a Driver</button>
+          </div>
+          <input type="text" id="fullName" placeholder="Full Name"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-amber-400" />
+          <input type="tel" id="phone" placeholder="Mobile Number"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-amber-400" />
+        </div>
+
+        <input type="email" id="email" required placeholder="Email Address"
+          class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-amber-400" />
+        <input type="password" id="password" required minlength="6" placeholder="Password (min 6 characters)"
+          class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-amber-400" />
+
+        <button type="submit" id="submitBtn"
+          class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold py-3 rounded-xl text-sm transition">
+          Sign In
+        </button>
+      </form>
+
+      <p id="msg" class="text-xs text-center hidden"></p>
+      <p class="text-[11px] text-center text-slate-500">
+        Admins sign in with their assigned email to access the Dispatch Console.
+      </p>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://hnswubtuaqcnoscuzscv.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhuc3d1YnR1YXFjbm9zY3V6c2N2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgxMjM5MTEsImV4cCI6MjExMzY5OTkxMX0.bi7ctyJI46mDsF52TKkpfQuPYrxdTBclQ_39H7Lp65k';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let isSignUp = false;
+    let selectedRole = 'rider';
+
+    function redirectByRole(role) {
+      if (role === 'admin') window.location.href = 'admin.html';
+      else if (role === 'driver') window.location.href = 'driver.html';
+      else window.location.href = 'index.html';
+    }
+
+    function setMode(signup) {
+      isSignUp = signup;
+      document.getElementById('signupFields').classList.toggle('hidden', !signup);
+      document.getElementById('fullName').required = signup;
+      document.getElementById('phone').required = signup;
+      document.getElementById('tabLogin').className = !signup ? 'flex-1 py-2 rounded-lg bg-amber-500 text-slate-950' : 'flex-1 py-2 rounded-lg text-slate-400';
+      document.getElementById('tabSignup').className = signup ? 'flex-1 py-2 rounded-lg bg-amber-500 text-slate-950' : 'flex-1 py-2 rounded-lg text-slate-400';
+      document.getElementById('submitBtn').textContent = signup ? 'Create Account' : 'Sign In';
+      document.getElementById('msg').classList.add('hidden');
+    }
+
+    function setRole(role) {
+      selectedRole = role;
+      document.getElementById('roleRiderBtn').className = role === 'rider'
+        ? 'py-2 rounded-xl border border-amber-500 bg-amber-500/15 text-amber-300 text-xs font-medium'
+        : 'py-2 rounded-xl border border-slate-700 text-slate-400 text-xs font-medium';
+      document.getElementById('roleDriverBtn').className = role === 'driver'
+        ? 'py-2 rounded-xl border border-amber-500 bg-amber-500/15 text-amber-300 text-xs font-medium'
+        : 'py-2 rounded-xl border border-slate-700 text-slate-400 text-xs font-medium';
+    }
+
+    async function checkExistingSession() {
+      const { data: { session } } = await db.auth.getSession();
+      if (!session) return;
+      const { data: profile } = await db.from('profiles').select('role').eq('id', session.user.id).single();
+      if (profile) redirectByRole(profile.role);
+    }
+
+    document.getElementById('authForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('submitBtn');
+      const msg = document.getElementById('msg');
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+
+      btn.disabled = true;
+      btn.textContent = 'Please wait...';
+      msg.classList.add('hidden');
+
+      try {
+        if (isSignUp) {
+          const { data, error } = await db.auth.signUp({ email, password });
+          if (error) throw error;
+          if (data.user) {
+            const { error: pErr } = await db.from('profiles').insert([{
+              id: data.user.id,
+              full_name: document.getElementById('fullName').value.trim(),
+              phone: document.getElementById('phone').value.trim(),
+              role: selectedRole
+            }]);
+            if (pErr) throw pErr;
+          }
+          if (!data.session) {
+            msg.className = 'text-xs text-center text-emerald-400';
+            msg.textContent = 'Account created! Please verify your email, then sign in.';
+            msg.classList.remove('hidden');
+            btn.disabled = false;
+            btn.textContent = 'Create Account';
+            return;
+          }
+          redirectByRole(selectedRole);
+        } else {
+          const { data, error } = await db.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          const { data: profile, error: pErr } = await db.from('profiles').select('role').eq('id', data.user.id).single();
+          if (pErr || !profile) throw new Error('Profile not found. Contact support.');
+          redirectByRole(profile.role);
+        }
+      } catch (err) {
+        msg.className = 'text-xs text-center text-red-400';
+        msg.textContent = err.message;
+        msg.classList.remove('hidden');
+        btn.disabled = false;
+        btn.textContent = isSignUp ? 'Create Account' : 'Sign In';
+      }
+    });
+
+    checkExistingSession();
+  </script>
+</body>
+</html>
