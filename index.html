@@ -3,307 +3,96 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Apex Chauffeur</title>
+  <title>Book a Ride — Apex Chauffeur</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen font-sans pb-10">
-
-  <!-- Top Header -->
   <header class="bg-slate-900 border-b border-slate-800 px-4 py-4 sticky top-0 z-10">
     <div class="max-w-md mx-auto flex items-center justify-between">
       <div>
         <h1 class="text-lg font-bold tracking-wide text-amber-400">APEX CHAUFFEUR</h1>
-        <p id="headerSubtitle" class="text-xs text-slate-400">Private Rides &amp; Airport Transfers</p>
+        <p id="welcomeText" class="text-xs text-slate-400">Loading...</p>
       </div>
-      <button id="logoutBtn" onclick="handleLogout()" class="hidden text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg">
-        Log out
-      </button>
+      <button onclick="logout()" class="text-xs bg-slate-800 px-3 py-1.5 rounded-lg text-slate-200">Log out</button>
     </div>
   </header>
 
-  <main class="max-w-md mx-auto px-4 pt-6">
+  <main id="app" class="max-w-md mx-auto px-4 pt-5 space-y-5 hidden">
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4">
+      <h2 class="text-base font-semibold">Book Your Chauffeur</h2>
+      <form id="bookingForm" class="space-y-3">
+        <input type="text" id="pickup" required placeholder="Pickup Location / Airport"
+          class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-amber-400" />
+        <input type="text" id="dropoff" required placeholder="Drop-off Destination"
+          class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-amber-400" />
 
-    <!-- AUTH SCREEN (Shown when logged out) -->
-    <section id="authSection" class="space-y-4">
-      <!-- Role Toggle -->
-      <div class="grid grid-cols-2 bg-slate-900 border border-slate-800 rounded-xl p-1 text-sm font-medium">
-        <button id="roleRiderBtn" onclick="setAuthRole('rider')" class="py-2.5 rounded-lg bg-amber-500 text-slate-950 transition">
-          Rider Login
-        </button>
-        <button id="roleDriverBtn" onclick="setAuthRole('driver')" class="py-2.5 rounded-lg text-slate-300 transition">
-          Driver Login
-        </button>
-      </div>
-
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-        <div>
-          <h2 id="authTitle" class="text-base font-semibold">Sign in as a Rider</h2>
-          <p id="authDesc" class="text-xs text-slate-400 mt-0.5">Book chauffeurs and track your rides.</p>
-        </div>
-
-        <form id="authForm" class="space-y-3">
-          <!-- Only shown on Sign Up -->
-          <div id="signupFields" class="space-y-3 hidden">
-            <input type="text" id="authName" placeholder="Full Name"
-              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-amber-400" />
-            <input type="tel" id="authPhone" placeholder="Phone Number"
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Vehicle Class</label>
+            <select id="vehicleTier" onchange="updateFare()"
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-amber-400">
+              <option value="Executive Sedan" data-price="1200">Executive Sedan (₹1,200)</option>
+              <option value="Luxury SUV" data-price="2200">Luxury SUV (₹2,200)</option>
+              <option value="First Class" data-price="3500">First Class (₹3,500)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Pickup Time</label>
+            <input type="datetime-local" id="pickupTime" required
               class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-amber-400" />
           </div>
-
-          <input type="email" id="authEmail" required placeholder="Email Address"
-            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-amber-400" />
-
-          <input type="password" id="authPassword" required minlength="6" placeholder="Password (min 6 chars)"
-            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-amber-400" />
-
-          <button type="submit" id="authSubmitBtn"
-            class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold py-3 rounded-xl text-sm transition">
-            Sign In
-          </button>
-        </form>
-
-        <p id="authMsg" class="text-xs text-center hidden"></p>
-
-        <div class="text-center pt-1">
-          <button type="button" id="toggleModeBtn" onclick="toggleAuthMode()" class="text-xs text-amber-400 hover:underline">
-            New here? Create a Rider account
-          </button>
         </div>
-      </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 flex items-center justify-between">
+          <span class="text-xs text-slate-400">Estimated Base Fare</span>
+          <span id="fareDisplay" class="text-lg font-bold text-amber-400">₹1,200</span>
+        </div>
+
+        <button type="submit" id="submitBtn"
+          class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold py-3 rounded-xl text-sm">
+          Confirm Booking
+        </button>
+      </form>
+      <p id="statusMsg" class="text-xs text-center hidden"></p>
     </section>
 
-    <!-- RIDER DASHBOARD (Shown when logged in as rider) -->
-    <section id="riderView" class="space-y-4 hidden">
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4">
-        <div class="flex items-center justify-between">
-          <h2 class="text-base font-semibold">Book Your Chauffeur</h2>
-          <span id="riderBadge" class="text-[11px] bg-amber-500/15 text-amber-300 px-2.5 py-0.5 rounded-full"></span>
-        </div>
-
-        <form id="bookingForm" class="space-y-3">
-          <input type="text" id="pickup" required placeholder="Pickup Location / Airport"
-            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-amber-400" />
-
-          <input type="text" id="dropoff" required placeholder="Drop-off Destination"
-            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-amber-400" />
-
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Vehicle Class</label>
-              <select id="vehicleTier" onchange="updateFare()"
-                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-amber-400">
-                <option value="Executive Sedan" data-price="1200">Executive Sedan (₹1,200)</option>
-                <option value="Luxury SUV" data-price="2200">Luxury SUV (₹2,200)</option>
-                <option value="First Class" data-price="3500">First Class (₹3,500)</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Pickup Time</label>
-              <input type="datetime-local" id="pickupTime" required
-                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-amber-400" />
-            </div>
-          </div>
-
-          <div class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-3 flex items-center justify-between">
-            <span class="text-xs text-slate-400">Estimated Base Fare</span>
-            <span id="fareDisplay" class="text-lg font-bold text-amber-400">₹1,200</span>
-          </div>
-
-          <button type="submit" id="submitBtn"
-            class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold py-3 rounded-xl text-sm transition">
-            Confirm Chauffeur Booking
-          </button>
-        </form>
-
-        <p id="statusMsg" class="text-xs text-center hidden"></p>
+    <section class="space-y-2">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-slate-300">My Rides</h3>
+        <button onclick="loadRides()" class="text-xs text-amber-400">Refresh</button>
       </div>
-
-      <div class="space-y-2">
-        <div class="flex items-center justify-between">
-          <h3 class="text-sm font-semibold text-slate-300">My Bookings</h3>
-          <button onclick="loadRides()" class="text-xs text-amber-400">Refresh</button>
-        </div>
-        <div id="riderRidesList" class="space-y-2"></div>
-      </div>
+      <div id="ridesList" class="space-y-2"></div>
     </section>
-
-    <!-- DRIVER DASHBOARD (Shown when logged in as driver) -->
-    <section id="driverView" class="space-y-3 hidden">
-      <div class="flex items-center justify-between bg-slate-900 border border-slate-800 rounded-xl p-3">
-        <div>
-          <h2 class="text-base font-semibold">Live Dispatch Queue</h2>
-          <p id="driverBadge" class="text-xs text-amber-400"></p>
-        </div>
-        <button onclick="loadRides()" class="text-xs bg-slate-800 px-3 py-1.5 rounded-lg text-amber-400">Refresh</button>
-      </div>
-      <div id="driverRidesList" class="space-y-3"></div>
-    </section>
-
   </main>
 
   <script>
-    // Replace these two values with your Supabase Project URL and anon key
     const SUPABASE_URL = 'https://hnswubtuaqcnoscuzscv.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhuc3d1YnR1YXFjbm9zY3V6c2N2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgxMjM5MTEsImV4cCI6MjExMzY5OTkxMX0.bi7ctyJI46mDsF52TKkpfQuPYrxdTBclQ_39H7Lp65k';
-
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    let selectedRole = 'rider'; // 'rider' or 'driver'
-    let isSignUp = false;
     let currentUser = null;
-    let currentProfile = null;
+    let profile = null;
 
-    function setAuthRole(role) {
-      selectedRole = role;
-      const isRider = role === 'rider';
-
-      document.getElementById('roleRiderBtn').className = isRider
-        ? 'py-2.5 rounded-lg bg-amber-500 text-slate-950 transition'
-        : 'py-2.5 rounded-lg text-slate-300 transition';
-      document.getElementById('roleDriverBtn').className = !isRider
-        ? 'py-2.5 rounded-lg bg-amber-500 text-slate-950 transition'
-        : 'py-2.5 rounded-lg text-slate-300 transition';
-
-      updateAuthUI();
-    }
-
-    function toggleAuthMode() {
-      isSignUp = !isSignUp;
-      updateAuthUI();
-    }
-
-    function updateAuthUI() {
-      const roleLabel = selectedRole === 'rider' ? 'Rider' : 'Driver';
-      document.getElementById('signupFields').classList.toggle('hidden', !isSignUp);
-      document.getElementById('authName').required = isSignUp;
-      document.getElementById('authPhone').required = isSignUp;
-
-      document.getElementById('authTitle').textContent = isSignUp
-        ? `Create ${roleLabel} Account`
-        : `Sign in as a ${roleLabel}`;
-      document.getElementById('authDesc').textContent = selectedRole === 'rider'
-        ? 'Book chauffeurs and track your rides.'
-        : 'Accept and manage live passenger bookings.';
-      document.getElementById('authSubmitBtn').textContent = isSignUp
-        ? `Sign Up as ${roleLabel}`
-        : `Sign In as ${roleLabel}`;
-      document.getElementById('toggleModeBtn').textContent = isSignUp
-        ? `Already have an account? Sign in`
-        : `New here? Create a ${roleLabel} account`;
-      document.getElementById('authMsg').classList.add('hidden');
-    }
-
-    document.getElementById('authForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const btn = document.getElementById('authSubmitBtn');
-      const msg = document.getElementById('authMsg');
-      const email = document.getElementById('authEmail').value.trim();
-      const password = document.getElementById('authPassword').value;
-
-      btn.disabled = true;
-      btn.textContent = 'Please wait...';
-      msg.classList.add('hidden');
-
-      try {
-        if (isSignUp) {
-          const fullName = document.getElementById('authName').value.trim();
-          const phone = document.getElementById('authPhone').value.trim();
-
-          const { data, error } = await db.auth.signUp({ email, password });
-          if (error) throw error;
-
-          if (data.user) {
-            const { error: profileError } = await db.from('profiles').insert([{
-              id: data.user.id,
-              full_name: fullName,
-              phone: phone,
-              role: selectedRole
-            }]);
-            if (profileError) throw profileError;
-          }
-
-          if (!data.session) {
-            msg.className = 'text-xs text-center text-emerald-400';
-            msg.textContent = 'Account created! Check your email to confirm, then sign in.';
-            msg.classList.remove('hidden');
-            btn.disabled = false;
-            updateAuthUI();
-            return;
-          }
-        } else {
-          const { error } = await db.auth.signInWithPassword({ email, password });
-          if (error) throw error;
-        }
-
-        await checkSession();
-      } catch (err) {
-        msg.className = 'text-xs text-center text-red-400';
-        msg.textContent = err.message;
-        msg.classList.remove('hidden');
-      } finally {
-        btn.disabled = false;
-        updateAuthUI();
-      }
-    });
-
-    async function handleLogout() {
-      await db.auth.signOut();
-      currentUser = null;
-      currentProfile = null;
-      document.getElementById('authForm').reset();
-      await checkSession();
-    }
-
-    async function checkSession() {
+    async function init() {
       const { data: { session } } = await db.auth.getSession();
-
-      const authSection = document.getElementById('authSection');
-      const riderView = document.getElementById('riderView');
-      const driverView = document.getElementById('driverView');
-      const logoutBtn = document.getElementById('logoutBtn');
-      const subtitle = document.getElementById('headerSubtitle');
-
-      if (!session) {
-        authSection.classList.remove('hidden');
-        riderView.classList.add('hidden');
-        driverView.classList.add('hidden');
-        logoutBtn.classList.add('hidden');
-        subtitle.textContent = 'Private Rides & Airport Transfers';
-        return;
-      }
+      if (!session) return window.location.replace('login.html');
 
       currentUser = session.user;
+      const { data } = await db.from('profiles').select('*').eq('id', currentUser.id).single();
+      if (!data) return window.location.replace('login.html');
+      if (data.role === 'driver') return window.location.replace('driver.html');
+      if (data.role === 'admin') return window.location.replace('admin.html');
 
-      const { data: profile, error } = await db
-        .from('profiles')
-        .select('*')
-        .eq('id', currentUser.id)
-        .single();
-
-      if (error || !profile) {
-        // Fallback if profile missing
-        await handleLogout();
-        return;
-      }
-
-      currentProfile = profile;
-      authSection.classList.add('hidden');
-      logoutBtn.classList.remove('hidden');
-
-      if (profile.role === 'driver') {
-        riderView.classList.add('hidden');
-        driverView.classList.remove('hidden');
-        subtitle.textContent = 'Driver Dispatch Portal';
-        document.getElementById('driverBadge').textContent = `Logged in: ${profile.full_name}`;
-      } else {
-        driverView.classList.add('hidden');
-        riderView.classList.remove('hidden');
-        subtitle.textContent = 'Rider Booking Portal';
-        document.getElementById('riderBadge').textContent = profile.full_name;
-      }
-
+      profile = data;
+      document.getElementById('welcomeText').textContent = `Welcome, ${profile.full_name}`;
+      document.getElementById('app').classList.remove('hidden');
       loadRides();
+    }
+
+    async function logout() {
+      await db.auth.signOut();
+      window.location.replace('login.html');
     }
 
     function updateFare() {
@@ -312,127 +101,79 @@
       document.getElementById('fareDisplay').textContent = `₹${Number(price).toLocaleString('en-IN')}`;
     }
 
+    function badge(status) {
+      const map = {
+        pending: 'bg-amber-500/20 text-amber-300',
+        assigned: 'bg-purple-500/20 text-purple-300',
+        accepted: 'bg-sky-500/20 text-sky-300',
+        completed: 'bg-emerald-500/20 text-emerald-300',
+        cancelled: 'bg-red-500/20 text-red-300'
+      };
+      return `<span class="text-[10px] uppercase font-semibold px-2 py-0.5 rounded-full ${map[status] || map.pending}">${status}</span>`;
+    }
+
     document.getElementById('bookingForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = document.getElementById('submitBtn');
       const msg = document.getElementById('statusMsg');
       const select = document.getElementById('vehicleTier');
-      const fare = Number(select.options[select.selectedIndex].dataset.price);
-
       btn.disabled = true;
-      btn.textContent = 'Booking...';
 
       const { error } = await db.from('rides').insert([{
         rider_id: currentUser.id,
-        passenger_name: currentProfile.full_name,
-        phone: currentProfile.phone || '',
+        passenger_name: profile.full_name,
+        phone: profile.phone || '',
         pickup: document.getElementById('pickup').value.trim(),
         dropoff: document.getElementById('dropoff').value.trim(),
         vehicle_tier: select.value,
         pickup_time: document.getElementById('pickupTime').value,
-        estimated_fare: fare,
+        estimated_fare: Number(select.options[select.selectedIndex].dataset.price),
         status: 'pending'
       }]);
 
       msg.classList.remove('hidden');
       if (error) {
         msg.className = 'text-xs text-center text-red-400';
-        msg.textContent = 'Error: ' + error.message;
+        msg.textContent = error.message;
       } else {
         msg.className = 'text-xs text-center text-emerald-400';
-        msg.textContent = 'Ride booked! Track status below.';
+        msg.textContent = 'Booking confirmed! Dispatch will assign your chauffeur shortly.';
         document.getElementById('bookingForm').reset();
         updateFare();
         loadRides();
       }
-
       btn.disabled = false;
-      btn.textContent = 'Confirm Chauffeur Booking';
     });
 
-    async function updateStatus(id, newStatus) {
-      const { error } = await db.from('rides').update({ status: newStatus }).eq('id', id);
-      if (error) {
-        alert('Update failed: ' + error.message);
-      } else {
-        loadRides();
-      }
-    }
-
-    function statusBadge(status) {
-      const styles = {
-        pending: 'bg-amber-500/20 text-amber-300',
-        accepted: 'bg-sky-500/20 text-sky-300',
-        completed: 'bg-emerald-500/20 text-emerald-300',
-        cancelled: 'bg-red-500/20 text-red-300'
-      };
-      return `<span class="text-[10px] uppercase font-semibold px-2 py-0.5 rounded-full ${styles[status] || styles.pending}">${status}</span>`;
-    }
-
     async function loadRides() {
-      if (!currentProfile) return;
-
       const { data, error } = await db
         .from('rides')
         .select('*')
-        .order('created_at', { ascending: false })
-        .limit(20);
+        .eq('rider_id', currentUser.id)
+        .order('created_at', { ascending: false });
 
-      const containerId = currentProfile.role === 'driver' ? 'driverRidesList' : 'riderRidesList';
-      const container = document.getElementById(containerId);
+      const el = document.getElementById('ridesList');
+      if (error) return el.innerHTML = `<p class="text-xs text-red-400">${error.message}</p>`;
+      if (!data.length) return el.innerHTML = `<p class="text-xs text-slate-500 text-center bg-slate-900 border border-slate-800 rounded-xl p-4">No rides booked yet.</p>`;
 
-      if (error) {
-        container.innerHTML = `<p class="text-xs text-red-400">Could not load rides: ${error.message}</p>`;
-        return;
-      }
-
-      if (!data || data.length === 0) {
-        container.innerHTML = `<p class="text-xs text-slate-500 bg-slate-900 border border-slate-800 rounded-xl p-4 text-center">No bookings yet.</p>`;
-        return;
-      }
-
-      if (currentProfile.role === 'driver') {
-        container.innerHTML = data.map(r => `
-          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">
-            <div class="flex items-center justify-between">
-              <div>
-                <p class="text-sm font-semibold">${r.passenger_name}${r.phone ? ' · ' + r.phone : ''}</p>
-                <p class="text-[11px] text-amber-400">${r.vehicle_tier} — ₹${Number(r.estimated_fare).toLocaleString('en-IN')}</p>
-              </div>
-              ${statusBadge(r.status)}
-            </div>
-            <div class="text-xs text-slate-300 space-y-0.5 bg-slate-950 p-2.5 rounded-lg">
-              <p><span class="text-slate-500">Pickup:</span> ${r.pickup}</p>
-              <p><span class="text-slate-500">Drop:</span> ${r.dropoff}</p>
-              <p><span class="text-slate-500">Time:</span> ${r.pickup_time ? r.pickup_time.replace('T', ' ') : ''}</p>
-            </div>
-            <div class="grid grid-cols-3 gap-2 pt-1">
-              <button onclick="updateStatus(${r.id}, 'accepted')" class="bg-sky-600 text-white text-xs font-medium py-2 rounded-lg">Accept</button>
-              <button onclick="updateStatus(${r.id}, 'completed')" class="bg-emerald-600 text-white text-xs font-medium py-2 rounded-lg">Complete</button>
-              <button onclick="updateStatus(${r.id}, 'cancelled')" class="bg-slate-800 text-red-400 text-xs font-medium py-2 rounded-lg">Cancel</button>
-            </div>
+      el.innerHTML = data.map(r => `
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-semibold">${r.vehicle_tier}</span>
+            ${badge(r.status)}
           </div>
-        `).join('');
-      } else {
-        container.innerHTML = data.map(r => `
-          <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-1.5">
-            <div class="flex items-center justify-between">
-              <span class="text-sm font-semibold">${r.vehicle_tier}</span>
-              ${statusBadge(r.status)}
-            </div>
-            <p class="text-xs text-slate-300">From: ${r.pickup}</p>
-            <p class="text-xs text-slate-300">To: ${r.dropoff}</p>
-            <div class="flex justify-between text-[11px] text-slate-400 pt-1">
-              <span>${r.pickup_time ? r.pickup_time.replace('T', ' ') : ''}</span>
-              <span class="text-amber-400 font-semibold">₹${Number(r.estimated_fare).toLocaleString('en-IN')}</span>
-            </div>
+          <p class="text-xs text-slate-300">From: ${r.pickup}</p>
+          <p class="text-xs text-slate-300">To: ${r.dropoff}</p>
+          <p class="text-xs text-sky-400">${r.driver_name ? 'Chauffeur: ' + r.driver_name : 'Chauffeur: Pending assignment'}</p>
+          <div class="flex justify-between text-[11px] text-slate-400 pt-1">
+            <span>${r.pickup_time ? r.pickup_time.replace('T', ' ') : ''}</span>
+            <span class="text-amber-400 font-semibold">₹${Number(r.estimated_fare).toLocaleString('en-IN')}</span>
           </div>
-        `).join('');
-      }
+        </div>
+      `).join('');
     }
 
-    // Boot app
-    checkSession();
+    init();
   </script>
 </body>
 </html>
